@@ -1,17 +1,5 @@
-// app/tenants/[subdomain]/(admin)/members/invites/page.tsx
-import React from "react";
-import { headers } from "next/headers";
-import InvitesClient from "./invitesClient";
+import { redirect } from "next/navigation";
 
-export default async function InvitesPage({ params }: { params: Promise<{ subdomain: string }> }) {
-    const { subdomain } = await params;
-    const reqHeaders = await headers();
-    const tenantId = reqHeaders.get("x-tenant-id") || "";
-
-    return (
-        <InvitesClient
-            subdomain={subdomain}
-            tenantId={tenantId}
-        />
-    );
+export default function InvitesPage() {
+    redirect("/members?tab=invites");
 }

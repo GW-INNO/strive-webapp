@@ -59,8 +59,7 @@ const generateSidebarConfig = (roles: string[], baseUrl: string, badgeCounts: an
             title: "Administration",
             items: [
                 {icon: <LayoutDashboard size={16}/>, label: "Console", href: `${baseUrl}/console`, matchExact: true},
-                {icon: <Users size={16}/>, label: "Members", href: `${baseUrl}/members`},
-                {icon: <Users size={16}/>, label: "Invites", href: `${baseUrl}/invites`, badge: badgeCounts?.invites},
+                {icon: <Users size={16}/>, label: "Members", href: `${baseUrl}/members`, badge: (badgeCounts?.invites || 0) + (badgeCounts?.clients || 0)},
                 {icon: <BarChart3 size={16}/>, label: "Reports", href: `${baseUrl}/reports`, badge: badgeCounts?.reports},
                 {icon: <Settings size={16}/>, label: "Settings", href: `${baseUrl}/settings`},
             ]
