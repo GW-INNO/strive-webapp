@@ -78,9 +78,12 @@ export default function LoginPage() {
 
     const handleGoogleLogin = async () => {
         try {
+            const targetCallback = ssoRedirect
+                ? `/login?redirect=${encodeURIComponent(ssoRedirect)}`
+                : "/dashboard";
             await authClient.signIn.social({
                 provider: "google",
-                callbackURL: "/dashboard",
+                callbackURL: targetCallback,
             });
         } catch (err) {
             setError({type: "unknown", message: "Could not start Google sign in."});
