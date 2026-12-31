@@ -5,6 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import {ArrowLeft, CreditCard, Dumbbell, Loader2, QrCode, ShieldAlert, TrendingUp, Webcam} from "lucide-react";
 import {authClient} from "@/lib/auth-client";
+import {buildSsoCallbackUrl, isAllowedRedirectUrl} from "@/lib/sso";
 
 type AuthError = {
     type: "credentials" | "network" | "server" | "unknown";
@@ -18,9 +19,22 @@ export default function LoginPage() {
     const [password, setPassword] = React.useState("");
     const [isLoading, setIsLoading] = React.useState(false);
     const [error, setError] = React.useState<AuthError | null>(null);
+    const [ssoRedirect, setSsoRedirect] = React.useState<string | null>(null);
 
     React.useEffect(() => {
         setMounted(true);
+        const params = new URLSearchParams(window.location.search);
+        const safeRedirect = isAllowedRedirectUrl(params.get("redirect"));
+        if (safeRedirect) {
+            setSsoRedirect(safeRedirect);
+            // If the user already has an active Strive session, bounce straight back
+            authClient.getSession().then((res) => {
+                const sessionId = res?.data?.session?.id;
+                if (sessionId) {
+                    window.location.href = buildSsoCallbackUrl(safeRedirect, sessionId);
+                }
+            }).catch(() => {});
+        }
     }, []);
 
     const executeLoginPipeline = async (e?: React.FormEvent) => {
@@ -43,6 +57,15 @@ export default function LoginPage() {
                     setError({type: "credentials", message: "Invalid email or password"});
                 }
                 return;
+            }
+
+            if (ssoRedirect) {
+                const sessionRes = await authClient.getSession();
+                const sessionId = sessionRes?.data?.session?.id;
+                if (sessionId) {
+                    window.location.href = buildSsoCallbackUrl(ssoRedirect, sessionId);
+                    return;
+                }
             }
 
             window.location.href = "/dashboard";
@@ -139,7 +162,10 @@ export default function LoginPage() {
             <div className="relative flex flex-col items-center justify-center p-8 lg:p-12 bg-background">
                 <div className="absolute top-8 right-8 text-xs text-muted-foreground">
                     New to Stride?{" "}
-                    <Link href="/register" className="text-primary font-bold hover:underline transition-all">
+                    <Link
+                        href={ssoRedirect ? `/register?redirect=${encodeURIComponent(ssoRedirect)}` : "/register"}
+                        className="text-primary font-bold hover:underline transition-all"
+                    >
                         Create an account
                     </Link>
                 </div>

@@ -8,6 +8,7 @@ import {Input} from "@/components/ui/input";
 import {toast} from "sonner";
 import {Loader2, Lock, Mail, User} from "lucide-react";
 import {cn} from "@/lib/utils";
+import {buildSsoCallbackUrl, isAllowedRedirectUrl} from "@/lib/sso";
 
 export function RegisterForm() {
     const router = useRouter();
@@ -17,6 +18,7 @@ export function RegisterForm() {
     const inviteToken = searchParams.get("inviteToken");
     const targetEmail = searchParams.get("email");
     const tenantDomain = searchParams.get("domain");
+    const ssoRedirect = isAllowedRedirectUrl(searchParams.get("redirect"));
 
     // 2. Form State
     const [firstName, setFirstName] = useState("");
@@ -65,6 +67,16 @@ export function RegisterForm() {
             toast.success("Account created securely!");
 
             // 5. Dynamic Routing Hook
+            // If they registered via a partner SSO redirect (e.g., archery.lk), hand session back
+            if (ssoRedirect) {
+                const sessionRes = await authClient.getSession();
+                const sessionId = sessionRes?.data?.session?.id;
+                if (sessionId) {
+                    window.location.href = buildSsoCallbackUrl(ssoRedirect, sessionId);
+                    return;
+                }
+            }
+
             // If they registered via a gym invite link, redirect them straight to that gym's domain!
             if (inviteToken && tenantDomain) {
                 // Introduce a tiny delay to give your background Webhook time to link the membership in NestJS
