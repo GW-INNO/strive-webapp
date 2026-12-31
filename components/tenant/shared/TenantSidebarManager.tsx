@@ -5,7 +5,7 @@ import Link from "next/link";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
 import {useQuery} from "@tanstack/react-query";
 import {authClient} from "@/lib/auth-client";
-import {striveClientFetch} from "@/lib/api";
+import {clearStriveSessionCache, striveClientFetch} from "@/lib/api";
 import {cn} from "@/lib/utils";
 import {
     BarChart3,
@@ -121,12 +121,13 @@ const generateSidebarConfig = (roles: string[], baseUrl: string, badgeCounts: an
 
 export function TenantSidebarManager({tenantId, config}: SidebarManagerProps) {
     const {data: userProfile, isLoading, error} = useQuery({
-        queryKey: ["sidebarProfileHandshake", tenantId],
+        queryKey: ["striveUserProfile"],
         queryFn: async () => {
             const res = await striveClientFetch("/api/v1/users/me", {method: "GET"});
             if (!res.ok) throw new Error(`HTTP Error Status: ${res.status}`);
             return await res.json();
-        }
+        },
+        staleTime: 30_000,
     });
 
     // 🚀 Fetch live counts for badges
@@ -175,7 +176,8 @@ export function TenantSidebarManager({tenantId, config}: SidebarManagerProps) {
                 return { invites: 0, reports: 0, clients: 0, schedule: 0 };
             }
         },
-        refetchInterval: 15000,
+        staleTime: 30_000,
+        refetchInterval: 60_000,
     });
 
     if (isLoading) {
@@ -254,6 +256,7 @@ function UnifiedSidebar({tenantId, tenantName, logoUrl, config}: { tenantId: str
 
     const handleSignOut = async () => {
         setIsLoggingOut(true);
+        clearStriveSessionCache();
         try {
             await authClient.signOut({
                 fetchOptions: {

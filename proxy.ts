@@ -2,6 +2,9 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
+const TENANT_CACHE_TTL_MS = 5 * 60 * 1000;
+const tenantResolveCache = new Map<string, { id: string; expiresAt: number }>();
+
 export async function proxy(request: NextRequest) {
     const url = request.nextUrl;
     const origin = request.headers.get("origin") || "";
@@ -119,36 +122,46 @@ export async function proxy(request: NextRequest) {
         const isDevHost = hostname.endsWith('.localhost') || hostname.endsWith('.dsmhgroup.local');
         const resolveDomain = isDevHost ? `${subdomain}.dsmhgroup.com` : hostname;
 
-        console.log(`[PROXY TRACE] [BACKEND-FETCH] Handshaking NestJS Infrastructure metadata registry...`, {
-            resolutionTargetUrl: `${backendUrl}/api/v1/meta/resolve?domain=${resolveDomain}`,
-            internalSecretConfigured: internalSecretExists
-        });
-
-        const resolveRes = await fetch(`${backendUrl}/api/v1/meta/resolve?domain=${resolveDomain}`, {
-            headers: {
-                'x-internal-secret': process.env.INTERNAL_API_SECRET || '',
-            }
-        });
-
-        console.log(`[PROXY TRACE] [BACKEND-FETCH] Resolution response received. HTTP Status: ${resolveRes.status}`);
-
-        if (resolveRes.ok) {
-            const tenantData = await resolveRes.json();
-            console.log(`[PROXY TRACE] [BACKEND-FETCH] Decoded metadata payload object output:`, tenantData);
-
-            if (tenantData?.id) {
-                console.log(`[PROXY TRACE] [HEADER-MUTATION] Successfully resolved tenant UUID mapping context! Writing Header -> "x-tenant-id": "${tenantData.id}"`);
-                requestHeaders.set('x-tenant-id', tenantData.id);
-            } else {
-                console.error(`[PROXY TRACE] [HEADER-ERROR] Payload object compiled successfully but properties are missing critical field "id".`);
-            }
+        const now = Date.now();
+        const cachedTenant = tenantResolveCache.get(resolveDomain);
+        if (cachedTenant && cachedTenant.expiresAt > now) {
+            requestHeaders.set('x-tenant-id', cachedTenant.id);
         } else {
-            const errorBodyText = await resolveRes.text();
-            console.error(`[PROXY TRACE] [BACKEND-REJECTION] Core server failed lookup validation routine:`, {
-                statusCode: resolveRes.status,
-                statusMessage: resolveRes.statusText,
-                errorBodyText: errorBodyText
+            console.log(`[PROXY TRACE] [BACKEND-FETCH] Handshaking NestJS Infrastructure metadata registry...`, {
+                resolutionTargetUrl: `${backendUrl}/api/v1/meta/resolve?domain=${resolveDomain}`,
+                internalSecretConfigured: internalSecretExists
             });
+
+            const resolveRes = await fetch(`${backendUrl}/api/v1/meta/resolve?domain=${resolveDomain}`, {
+                headers: {
+                    'x-internal-secret': process.env.INTERNAL_API_SECRET || '',
+                }
+            });
+
+            console.log(`[PROXY TRACE] [BACKEND-FETCH] Resolution response received. HTTP Status: ${resolveRes.status}`);
+
+            if (resolveRes.ok) {
+                const tenantData = await resolveRes.json();
+                console.log(`[PROXY TRACE] [BACKEND-FETCH] Decoded metadata payload object output:`, tenantData);
+
+                if (tenantData?.id) {
+                    console.log(`[PROXY TRACE] [HEADER-MUTATION] Successfully resolved tenant UUID mapping context! Writing Header -> "x-tenant-id": "${tenantData.id}"`);
+                    requestHeaders.set('x-tenant-id', tenantData.id);
+                    tenantResolveCache.set(resolveDomain, {
+                        id: tenantData.id,
+                        expiresAt: now + TENANT_CACHE_TTL_MS,
+                    });
+                } else {
+                    console.error(`[PROXY TRACE] [HEADER-ERROR] Payload object compiled successfully but properties are missing critical field "id".`);
+                }
+            } else {
+                const errorBodyText = await resolveRes.text();
+                console.error(`[PROXY TRACE] [BACKEND-REJECTION] Core server failed lookup validation routine:`, {
+                    statusCode: resolveRes.status,
+                    statusMessage: resolveRes.statusText,
+                    errorBodyText: errorBodyText
+                });
+            }
         }
     } catch (error: any) {
         console.error("[PROXY TRACE] [CRITICAL-EXCEPTION] Execution failure occurred within backend resolution network loop:", error.message || error);

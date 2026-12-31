@@ -89,13 +89,14 @@ export default function ConsoleClient({ subdomain }: ConsoleClientProps) {
 
     // 2. Fetch profile matrix & execute RBAC gate assertions purely on the client thread
     const { data: userProfile, isLoading: profileLoading, isError: profileError } = useQuery<ExtendedUserResponseDto>({
-        queryKey: ["adminProfileHandshake"],
+        queryKey: ["striveUserProfile"],
         queryFn: async () => {
             const res = await striveClientFetch("/api/v1/users/me", { method: "GET" });
             const data = await res.json();
             if (!res.ok) throw new Error("Clearance identity matrix rejected.");
             return data;
-        }
+        },
+        staleTime: 30_000,
     });
 
     const targetMembership = userProfile?.memberships?.find(
@@ -131,7 +132,8 @@ export default function ConsoleClient({ subdomain }: ConsoleClientProps) {
             };
         },
         enabled: !!resolvedTenantId && !!hasAdminAccess,
-        refetchInterval: 3000,
+        staleTime: 10_000,
+        refetchInterval: 30_000,
     });
 
     // 4. Manual Ingress Checkout Mutation
