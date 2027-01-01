@@ -79,6 +79,14 @@ export const verification = authSchema.table(
     (table) => [index("verification_identifier_idx").on(table.identifier)],
 );
 
+export const jwks = authSchema.table("jwks", {
+    id: text("id").primaryKey(),
+    publicKey: text("public_key").notNull(),
+    privateKey: text("private_key").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    expiresAt: timestamp("expires_at"),
+});
+
 // --- DRIZZLE RELATIONS SCHEMAS ---
 
 export const userRelations = relations(user, ({ many }) => ({

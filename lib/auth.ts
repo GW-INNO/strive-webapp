@@ -2,7 +2,7 @@
 import {betterAuth} from "better-auth";
 import {drizzleAdapter} from "better-auth/adapters/drizzle";
 import * as schema from "@/db/schema";
-import {genericOAuth, keycloak} from "better-auth/plugins";
+import {bearer, genericOAuth, jwt, keycloak} from "better-auth/plugins";
 import {db} from "@/db/db";
 import {eq} from "drizzle-orm";
 
@@ -230,6 +230,23 @@ export const auth = betterAuth({
     },
 
     plugins: [
+        // Enables Authorization: Bearer <session> for native mobile & API clients
+        bearer(),
+        // Exposes /api/auth/jwks & /api/auth/token for RS256 JWT verification in stride
+        jwt({
+            jwks: {
+                keyPairConfig: {
+                    alg: "RS256",
+                },
+            },
+            jwt: {
+                expirationTime: "15m",
+                definePayload: ({ user }) => ({
+                    email: user.email,
+                    name: user.name,
+                }),
+            },
+        }),
         // Only register the Keycloak OAuth provider when its env vars are set.
         // Locally these are unset, so the plugin is skipped and email/password
         // auth still works without crashing on an undefined OIDC issuer.
