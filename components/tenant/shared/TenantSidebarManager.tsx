@@ -17,6 +17,7 @@ import {
     LayoutDashboard,
     Loader2,
     LogOut,
+    Megaphone,
     Settings,
     ShieldCheck,
     TrendingUp,
@@ -60,6 +61,7 @@ const generateSidebarConfig = (roles: string[], baseUrl: string, badgeCounts: an
             items: [
                 {icon: <LayoutDashboard size={16}/>, label: "Console", href: `${baseUrl}/console`, matchExact: true},
                 {icon: <Users size={16}/>, label: "Members", href: `${baseUrl}/members`, badge: (badgeCounts?.invites || 0) + (badgeCounts?.clients || 0)},
+                {icon: <Megaphone size={16}/>, label: "Posts & Notices", href: `${baseUrl}/posts`},
                 {icon: <BarChart3 size={16}/>, label: "Reports", href: `${baseUrl}/reports`, badge: badgeCounts?.reports},
                 {icon: <Settings size={16}/>, label: "Settings", href: `${baseUrl}/settings`},
             ]
